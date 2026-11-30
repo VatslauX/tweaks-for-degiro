@@ -45,11 +45,12 @@ importScripts('alarm-rules.js');
   let reconciling = Promise.resolve();
   /** @param {boolean | null} [want] the permissions were just added (true) or removed (false) */
   const reconcile = (want = null) => (reconciling = reconciling.then(async () => {
+    let on = false;
     try {
       const has = await granted();
       const s = await settings();
       if (want === true && has && !s.alarmsBackground) await chrome.storage.sync.set({ alarmsBackground: true });
-      const on = s.priceAlarms && (s.alarmsBackground || want === true) && has;
+      on = s.priceAlarms && (s.alarmsBackground || want === true) && has;
       const sync = on ? await chrome.storage.sync.get({ dgAlarms: [], dgTickers: {} }) : {};
       const tickers = R.sanitizeTickers(sync.dgTickers);
       const needed = on && R.sanitize(sync.dgAlarms).some(a => a.on && tickers[a.productId]);
@@ -57,7 +58,20 @@ importScripts('alarm-rules.js');
       if (needed && !existing) await chrome.alarms.create(POLL, { periodInMinutes: 1, delayInMinutes: 0.1 });
       if (!needed && existing) await chrome.alarms.clear(POLL);
     } catch (e) {}
+    await setIcon(on);
   }));
+
+  // ---------- toolbar icon ----------
+  // Colour where the extension is at work, grey elsewhere. The default (every tab) is colour while the background check
+  // is on here (setting and permissions), grey otherwise (the manifest's default_icon is grey). A DEGIRO tab announces
+  // itself ('dg-icon', from status.js) and gets colour for that tab alone; Chrome drops a tab's own icon when the tab
+  // loads another page, so leaving DEGIRO shows the default again. No tabs permission: the tab id is the sender's.
+  const ICON_ON = { 16: 'icons/icon16.png', 32: 'icons/icon32.png' };
+  const ICON_OFF = { 16: 'icons/icon16-off.png', 32: 'icons/icon32-off.png' };
+  /** @param {boolean} on @param {number} [tabId] */
+  async function setIcon(on, tabId) {
+    try { await chrome.action.setIcon({ path: on ? ICON_ON : ICON_OFF, ...(tabId == null ? {} : { tabId }) }); } catch (e) {} // tab closed meanwhile
+  }
 
   // ---------- Yahoo ----------
   /** @param {string} path @returns {Promise<any>} */
@@ -559,6 +573,9 @@ importScripts('alarm-rules.js');
   // ---------- listeners (registered at the top level, so they wake the worker) ----------
   bindClick();
   chrome.alarms.onAlarm.addListener(a => { if (a.name === POLL) tick(); });
+  // also on every start of the worker: Chrome resets the icon when the extension is switched back on or reloaded,
+  // which fires neither onInstalled nor onStartup
+  reconcile();
   chrome.runtime.onInstalled.addListener(() => reconcile());
   chrome.runtime.onStartup.addListener(() => reconcile());
   chrome.permissions.onAdded.addListener(p => { if (p.origins?.length) { bindClick(); reconcile(true); } });
@@ -568,6 +585,12 @@ importScripts('alarm-rules.js');
     if (sender.id !== chrome.runtime.id || msg?.type !== 'dg-chime') return;
     chime().then(reply);
     return true; // replies later
+  });
+  // a DEGIRO tab's content scripts run (status.js): that tab's icon is colour
+  chrome.runtime.onMessage.addListener((msg, sender) => {
+    if (sender.id !== chrome.runtime.id || msg?.type !== 'dg-icon') return;
+    const tabId = sender.tab?.id;
+    if (typeof tabId === 'number' && tabId >= 0 && sender.frameId === 0 && typeof sender.origin === 'string' && DEGIRO_PRODUCT.startsWith(sender.origin + '/')) setIcon(true, tabId);
   });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area === 'sync' && (c.dgAlarms || c.dgTickers || c.alarmsBackground || c.priceAlarms)) reconcile();

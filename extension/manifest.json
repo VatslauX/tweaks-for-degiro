@@ -31,8 +31,8 @@
     "default_title": "Tweaks for DEGIRO (unofficial)",
     "default_popup": "options.html",
     "default_icon": {
-      "16": "icons/icon16.png",
-      "32": "icons/icon32.png"
+      "16": "icons/icon16-off.png",
+      "32": "icons/icon32-off.png"
     }
   },
   "options_ui": {

@@ -37,7 +37,7 @@ The main session uses the `run-tests` skill for tests. A forked review agent run
   worker `background.js` (in a `vm` sandbox with mocked `chrome.*` and `fetch`, see `tests/unit/background.test.js`) and the
   helpers of `common.js` (JSDOM globals before the require; see `tests/unit/common-dom.test.js`).
 - `tests/integration/`, `tests/e2e/`, `tests/fixtures/`: DOM and browser behavior against local mocks. See `.claude/rules/test-fixtures.md`.
-- `scripts/`: build, store publishing, store images, and structured test reporting.
+- `scripts/`: build, store publishing, store images, grey toolbar icons (`grey-icons.py`, needs Pillow), and structured test reporting.
 - `docs/features-backlog.md`: parking lot for future feature ideas not yet scheduled. Add new ideas here rather than inline in conversation or other docs.
 - `.github/workflows/`: CI, release, and manual Chrome Web Store authentication check. Actions are pinned to commit SHAs (the release job holds the Web Store OIDC token); `.github/dependabot.yml` updates the pins and the npm dev dependencies weekly. Minor and patch updates are grouped; majors get their own PR. `highcharts` is pinned exactly (no Dependabot updates) for mock parity with the live page, see `.claude/rules/test-fixtures.md`.
 
