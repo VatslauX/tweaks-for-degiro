@@ -97,6 +97,8 @@ Every feature has an on/off switch. You can open the settings in two ways:
 - click the **Tweaks for DEGIRO icon** in the Chrome toolbar (pin it via the puzzle-piece menu), or
 - open `chrome://extensions` → Tweaks for DEGIRO → **Details** → **Extension options**.
 
+The toolbar icon is coloured on a DEGIRO tab and while *Check in the background* is on; otherwise it is grey.
+
 | Setting | Default |
 |---|---|
 | Bid/ask spread | On |

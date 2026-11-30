@@ -18,4 +18,13 @@
     if (sender.id !== chrome.runtime.id || msg?.type !== 'dg-status') return;
     reply({ ...__dgt.status(), ...pageStatus() });
   });
+
+  // the toolbar icon is colour in this tab (background.js). A prerendered page (typed in the address bar) announces once
+  // shown: until then it isn't the tab's top frame, and Chrome drops the tab's icon when it swaps the page in. Again
+  // after a back/forward cache restore: Chrome dropped the tab's icon when it left the page, and content scripts don't
+  // run again
+  const announce = () => { try { chrome.runtime.sendMessage({ type: 'dg-icon' }).catch(() => {}); } catch (e) {} };
+  if (/** @type {any} */ (document).prerendering) document.addEventListener('prerenderingchange', announce, { once: true });
+  else announce();
+  addEventListener('pageshow', e => { if (e.persisted) announce(); });
 })();

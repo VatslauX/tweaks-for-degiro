@@ -35,7 +35,7 @@ const listeners = () => { const fns = []; return { fns, addListener: fn => fns.p
  * Each test's clock is its own: a fixed NOW stays right for the tests that tick once.
  */
 function worker({ sync = {}, local = {}, granted = true, sound = true, responses = () => ({ status: 404 }) } = {}) {
-  const calls = { fetch: [], notes: [], cleared: [], tabs: [], alarms: new Map(), offscreen: [], sent: [] };
+  const calls = { fetch: [], notes: [], cleared: [], tabs: [], alarms: new Map(), offscreen: [], sent: [], icons: [] };
   const clock = { now: NOW };
   const ev = { alarm: listeners(), installed: listeners(), startup: listeners(), added: listeners(), removed: listeners(), changed: listeners(), clicked: listeners(), message: listeners(), connect: listeners() };
   // the worker's timers (the lock's lease) run on the test's clock: `later(ms)` moves it on and runs what is due
@@ -76,6 +76,7 @@ function worker({ sync = {}, local = {}, granted = true, sound = true, responses
       onClicked: ev.clicked
     },
     tabs: { create: async o => { calls.tabs.push(o); } },
+    action: { setIcon: async o => { calls.icons.push(o); } },
     i18n: { getMessage: (k, subs) => `${k}(${(subs || []).join(',')})`, getUILanguage: () => 'en' }
   };
   const fetch = async (url, opts) => {
@@ -771,6 +772,51 @@ test('the poll alarm exists only while on, granted and some alarm is linked', as
   none.ev.startup.fns.forEach(fn => fn());
   await settle();
   assert.equal(none.calls.alarms.has('dgPoll'), false);
+});
+
+const ICON_ON = { 16: 'icons/icon16.png', 32: 'icons/icon32.png' };
+const ICON_OFF = { 16: 'icons/icon16-off.png', 32: 'icons/icon32-off.png' };
+const lastIcon = w => plain(w.calls.icons.filter(o => o.tabId === undefined).at(-1));
+
+test('the default toolbar icon is colour only while the background check is on here', async () => {
+  // set when the worker starts (Chrome resets it when the extension is switched back on): no onInstalled needed
+  const on = worker();
+  await settle();
+  assert.deepEqual(lastIcon(on), { path: ICON_ON });
+  // linked alarms don't matter: the check is on even with nothing to poll yet
+  const unlinked = worker({ sync: { dgTickers: {} } });
+  await settle();
+  assert.deepEqual(lastIcon(unlinked), { path: ICON_ON });
+  for (const opts of [{ sync: { alarmsBackground: false } }, { sync: { priceAlarms: false } }, { granted: false }]) {
+    const w = worker(opts);
+    await settle();
+    assert.deepEqual(lastIcon(w), { path: ICON_OFF }, JSON.stringify(opts));
+  }
+  // follows the setting and the permissions
+  on.chrome.storage.sync.data.alarmsBackground = false;
+  on.ev.changed.fns.forEach(fn => fn({ alarmsBackground: { newValue: false } }, 'sync'));
+  await settle();
+  assert.deepEqual(lastIcon(on), { path: ICON_OFF });
+  const off = worker({ sync: { alarmsBackground: false } });
+  off.ev.added.fns.forEach(fn => fn({ origins: ['https://query1.finance.yahoo.com/*'] }));
+  await settle();
+  assert.deepEqual(lastIcon(off), { path: ICON_ON });
+});
+
+test('a DEGIRO tab of this extension gets the colour icon for that tab alone', async () => {
+  const w = worker({ sync: { alarmsBackground: false } });
+  await settle();
+  const degiro = { id: 'ext', tab: { id: 7 }, frameId: 0, origin: 'https://trader.degiro.nl' };
+  const send = (msg, sender) => w.ev.message.fns.forEach(fn => fn(msg, sender, () => {}));
+  send({ type: 'dg-icon' }, degiro);
+  send({ type: 'dg-icon', tabId: 9 }, { ...degiro, tab: { id: 8 } }); // the tab is the sender's, never the message's
+  send({ type: 'dg-icon' }, { ...degiro, id: 'other' });
+  send({ type: 'dg-icon' }, { ...degiro, tab: undefined }); // the settings popup has no tab
+  send({ type: 'dg-icon' }, { ...degiro, frameId: 3 });
+  send({ type: 'dg-icon' }, { ...degiro, origin: 'https://example.com' });
+  await settle();
+  assert.deepEqual(plain(w.calls.icons.filter(o => o.tabId !== undefined)), [{ path: ICON_ON, tabId: 7 }, { path: ICON_ON, tabId: 8 }]);
+  assert.deepEqual(lastIcon(w), { path: ICON_OFF }, 'the default stays grey');
 });
 
 test('permissions granted while the popup was closed switch the setting on', async () => {
