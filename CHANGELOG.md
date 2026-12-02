@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 1.25.1 — 2026-12-02
 - **Toolbar icon**: the Tweaks icon is coloured on a DEGIRO tab and while *Check in the background* is on, and grey otherwise, so you can see at a glance when the extension is at work.
 - **Switch orders from the chart**: with DEGIRO's *Adjust order* form open, clicking another order badge on the chart now switches the form to that order instead of closing it. Nothing is saved.
 - **Fix**: after an order badge opened the *Adjust order* form, DEGIRO's "Adjust order" tooltip could stay on the page.
