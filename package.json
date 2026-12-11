@@ -28,11 +28,11 @@
   "license": "Apache-2.0",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.65.1",
-    "@types/chrome": "^0.3.7",
+    "@playwright/test": "^1.65.2",
+    "@types/chrome": "^0.3.10",
     "badgen": "^3.3.2",
-    "eslint": "^10.15.0",
-    "globals": "^17.14.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "highcharts": "4.2.1",
     "jsdom": "^31.0.1",
     "typescript": "^7.0.2"
